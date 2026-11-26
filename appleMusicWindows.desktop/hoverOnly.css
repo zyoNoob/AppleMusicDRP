@@ -1,0 +1,19 @@
+/*
+ * Vencord, a Discord client mod
+ * Copyright (c) 2026 Brian Simmons
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+/* Enabled only when the "Show controls on hover" setting is on.
+   Fades rather than collapses: animating height made the whole panel resize
+   under the cursor, which is far more distracting than the buttons themselves. */
+
+.vc-amw-controls {
+    opacity: 0;
+    transition: opacity 0.15s ease;
+}
+
+.vc-amw-player:hover .vc-amw-controls,
+.vc-amw-player:focus-within .vc-amw-controls {
+    opacity: 1;
+}
