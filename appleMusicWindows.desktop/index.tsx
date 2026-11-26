@@ -9,7 +9,7 @@ import { disableStyle, enableStyle } from "@api/Styles";
 import { Button } from "@components/Button";
 import ErrorBoundary from "@components/ErrorBoundary";
 import { Paragraph } from "@components/Paragraph";
-import { IS_WINDOWS } from "@utils/constants";
+import { IS_MAC, IS_WINDOWS } from "@utils/constants";
 import definePlugin, { OptionType, PluginNative, ReporterTestable } from "@utils/types";
 import { Activity, ActivityAssets, ActivityButton } from "@vencord/discord-types";
 import { ActivityFlags, ActivityStatusDisplayType, ActivityType } from "@vencord/discord-types/enums";
@@ -126,16 +126,19 @@ export const settings = definePluginSettings({
         type: OptionType.BOOLEAN,
         description: "Track the Apple Music app from the Microsoft Store",
         default: true,
+        hidden: !IS_WINDOWS,
     },
     matchITunes: {
         type: OptionType.BOOLEAN,
         description: "Track iTunes for Windows",
         default: true,
+        hidden: !IS_WINDOWS,
     },
     customSourcePattern: {
         type: OptionType.STRING,
         description: "Advanced: extra media sources to track, as a regex matched against the Windows media session app id (e.g. msedge\\.exe). Leave empty unless you know what you're doing - a browser matches ANY media it plays, including YouTube.",
         default: "",
+        hidden: !IS_WINDOWS,
     },
     showWhenPaused: {
         type: OptionType.BOOLEAN,
@@ -315,39 +318,42 @@ function DetectedSources() {
         {sources && <Paragraph>
             {sources.length
                 ? <>
-                    Windows currently reports these media sources:{" "}
+                    Detected media sources:{" "}
                     {sources.map((source, i) => <span key={source}>
                         {i > 0 && ", "}
                         <code>{source}</code>
                     </span>)}
                 </>
-                : "Windows reports no media sources right now. Start playback in Apple Music and try again."}
+                : IS_MAC
+                    ? "No running Music or iTunes app detected. Start playback in Apple Music and try again."
+                    : "Windows reports no media sources right now. Start playback in Apple Music and try again."}
         </Paragraph>}
     </>;
 }
 
 export default definePlugin({
     name: "AppleMusicWindowsRichPresence",
-    description: "Discord rich presence for Apple Music on Windows, via the Windows media session.",
+    description: "Discord rich presence & player controls for Apple Music on Windows and macOS.",
     tags: ["Activity", "Media"],
     authors: [{ name: "Brian Simmons", id: 0n }],
-    hidden: !IS_WINDOWS,
+    hidden: !IS_WINDOWS && !IS_MAC,
     reporterTestable: ReporterTestable.None,
 
     settingsAboutComponent() {
         return <>
             <Paragraph>
-                Reads whatever the Apple Music app (or iTunes) reports to the Windows media session, then looks the
-                track up on the iTunes Search API to get artwork and links. Nothing is sent anywhere except that
-                public search request.
+                {IS_MAC
+                    ? "Reads whatever the macOS Music app (or iTunes) reports via AppleScript/JXA, then looks the track up on the iTunes Search API to get artwork and links. Nothing is sent anywhere except that public search request."
+                    : "Reads whatever the Apple Music app (or iTunes) reports to the Windows media session, then looks the track up on the iTunes Search API to get artwork and links. Nothing is sent anywhere except that public search request."}
             </Paragraph>
             <Paragraph>
                 For the customizable activity format strings, you can use several special strings to include track data in activities!{" "}
                 <code>{"{name}"}</code> is replaced with the track name; <code>{"{artist}"}</code> is replaced with the artist(s)' name(s); and <code>{"{album}"}</code> is replaced with the album name.
             </Paragraph>
             <Paragraph>
-                Not showing up? Make sure Apple Music is actually playing, and that its media controls appear in the
-                Windows volume flyout. This checks which sources Windows can see:
+                {IS_MAC
+                    ? "Not showing up? Make sure the Music app is open and playing. This checks which Apple Music apps are currently running:"
+                    : "Not showing up? Make sure Apple Music is actually playing, and that its media controls appear in the Windows volume flyout. This checks which sources Windows can see:"}
             </Paragraph>
             <DetectedSources />
         </>;

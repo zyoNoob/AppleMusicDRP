@@ -6,7 +6,7 @@
 
 import { CspPolicies, ImageSrc } from "@main/csp";
 import { VENCORD_USER_AGENT } from "@shared/vencordUserAgent";
-import { ChildProcess, spawn } from "child_process";
+import { ChildProcess, execFile, spawn } from "child_process";
 import { IpcMainInvokeEvent, shell } from "electron";
 import { mkdtempSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
@@ -215,12 +215,124 @@ function requestLine(request: HelperRequest): Promise<string> {
     });
 }
 
+// ---------------------------------------------------------------------------
+// macOS AppleScript / JXA helper
+//
+// Uses `osascript -l JavaScript` to query Music.app (or iTunes on older macOS)
+// without launching the app if it isn't already running.
+// ---------------------------------------------------------------------------
+
+function runOsascript(script: string): Promise<string> {
+    return new Promise((resolve, reject) => {
+        execFile(
+            "osascript",
+            ["-l", "JavaScript", "-e", script],
+            { timeout: REQUEST_TIMEOUT_MS, encoding: "utf8" },
+            (error, stdout) => {
+                if (error) reject(error);
+                else resolve(stdout.trim());
+            }
+        );
+    });
+}
+
+const MAC_FIND_APP = `const appName = Application("Music").running() ? "Music" : (Application("iTunes").running() ? "iTunes" : null);`;
+
+const MAC_GET_SCRIPT = `
+${MAC_FIND_APP}
+if (!appName) {
+    JSON.stringify({ found: false });
+} else {
+    try {
+        const app = Application(appName);
+        const state = app.playerState();
+        if (state !== "playing" && state !== "paused") {
+            JSON.stringify({ found: false });
+        } else {
+            const track = app.currentTrack;
+            const duration = Number(track.duration());
+            const pos = Number(app.playerPosition());
+            const isPlaying = state === "playing";
+            const isStream = !duration || duration <= 0 || Number.isNaN(duration);
+            JSON.stringify({
+                found: true,
+                sourceAppId: appName === "Music" ? "com.apple.Music" : "com.apple.iTunes",
+                status: isPlaying ? "Playing" : "Paused",
+                title: String(track.name() || ""),
+                artist: String(track.artist() || ""),
+                albumTitle: String(track.album() || ""),
+                duration: isStream ? 0 : duration,
+                position: !Number.isNaN(pos) && pos >= 0 ? pos : 0,
+                controls: {
+                    play: !isPlaying,
+                    pause: isPlaying,
+                    playPause: true,
+                    next: !isStream,
+                    previous: !isStream
+                }
+            });
+        }
+    } catch (e) {
+        JSON.stringify({ found: false });
+    }
+}
+`;
+
+const MAC_SOURCES_SCRIPT = `
+const sources = [];
+if (Application("Music").running()) sources.push("com.apple.Music");
+if (Application("iTunes").running()) sources.push("com.apple.iTunes");
+JSON.stringify({ ok: true, sources });
+`;
+
+function macCmdScript(command: TransportCommand): string {
+    const actionMap: Record<TransportCommand, string> = {
+        playpause: "app.playpause();",
+        play: "app.play();",
+        pause: "app.pause();",
+        next: "app.nextTrack();",
+        previous: "app.previousTrack();"
+    };
+    return `
+${MAC_FIND_APP}
+if (!appName) {
+    JSON.stringify({ found: false, delivered: false });
+} else {
+    const app = Application(appName);
+    ${actionMap[command]}
+    JSON.stringify({ found: true, delivered: true });
+}
+`;
+}
+
+async function sendMacRequest(request: HelperRequest): Promise<any | null> {
+    let script: string;
+    if (request.op === "get") {
+        script = MAC_GET_SCRIPT;
+    } else if (request.op === "sources") {
+        script = MAC_SOURCES_SCRIPT;
+    } else if (request.op === "cmd" && request.command) {
+        script = macCmdScript(request.command);
+    } else {
+        return null;
+    }
+
+    const line = await runOsascript(script);
+    return line ? JSON.parse(line) : null;
+}
+
 async function sendRequest(request: HelperRequest): Promise<any | null> {
-    if (process.platform !== "win32") return null;
+    if (process.platform !== "win32" && process.platform !== "darwin") return null;
 
     if (Date.now() < cooldownUntil) return null;
 
     try {
+        if (process.platform === "darwin") {
+            const payload = await sendMacRequest(request);
+            consecutiveFailures = 0;
+            return payload;
+        }
+
         await startHelper();
         const line = await requestLine(request);
         const payload = JSON.parse(line);
