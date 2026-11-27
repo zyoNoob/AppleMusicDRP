@@ -183,7 +183,7 @@ function startHelper(): Promise<void> {
     return starting;
 }
 
-interface HelperRequest {
+export interface HelperRequest {
     op: "get" | "sources" | "cmd";
     pattern?: string;
     command?: TransportCommand;
@@ -372,7 +372,7 @@ function splitArtistAlbum(value: string) {
     return artist ? { artist, album } : null;
 }
 
-interface RawSession {
+export interface RawSession {
     found: boolean;
     sourceAppId?: string;
     status?: string;
