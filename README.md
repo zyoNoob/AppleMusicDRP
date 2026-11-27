@@ -69,7 +69,7 @@ install.sh, install.ps1      One-command installers (Linux/macOS, Windows)
 installer/                   The installer core (plain Node, no dependencies)
   cli.mjs                    Entry point: detect, plan, run
   lib/                       args, paths, state, run, vencord, vesktop, discord, plan
-  test/                      node --test installer/test/
+  test/                      node --test "installer/test/*.test.mjs"
 dev/                         Not shipped - source of truth + test harnesses
   lib/bundle.mjs             Bundles a plugin module for the tests below
   test-names.mjs             The rename and the Linux UI copy

@@ -27,7 +27,7 @@ jobs:
       - run: cd Vencord && npx -y "$PNPM" install --frozen-lockfile
 
       - name: Installer unit tests
-        run: node --test installer/test/
+        run: node --test "installer/test/*.test.mjs"
       - run: node dev/test-names.mjs
       - run: node dev/test-mpris-parse.mjs
       - run: node dev/test-toolpath.mjs
@@ -61,7 +61,20 @@ jobs:
       - name: Bootstrap from a clean machine and build (Windows PowerShell 5.1)
         if: runner.os == 'Windows'
         shell: powershell
-        run: .\install.ps1 --build-only
+        run: |
+          $installArgs = @('--build-only')
+          # Run in a child Windows PowerShell so the exit code is the script's own, and
+          # surface the tail of its output as an annotation (readable without log access).
+          $ErrorActionPreference = 'Continue'
+          $log = Join-Path $env:RUNNER_TEMP 'install.log'
+          & powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 @installArgs *> $log
+          $code = $LASTEXITCODE
+          Get-Content $log
+          if ($code -ne 0) {
+            $tail = (Get-Content $log -Tail 25) -join '%0A'
+            Write-Host "::error title=install.ps1 exited $code::$tail"
+            exit $code
+          }
 
       - name: Built files are in the data folder
         shell: bash
@@ -95,14 +108,25 @@ jobs:
         run: |
           $env:Path = ($env:Path -split ';' | Where-Object { $_ -and $_ -notmatch '\\Git\\' }) -join ';'
           if (Get-Command git -ErrorAction SilentlyContinue) { throw "git still on PATH: $((Get-Command git).Source)" }
-          .\install.ps1 --build-only
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $installArgs = @('--build-only')
+          # Run in a child Windows PowerShell so the exit code is the script's own, and
+          # surface the tail of its output as an annotation (readable without log access).
+          $ErrorActionPreference = 'Continue'
+          $log = Join-Path $env:RUNNER_TEMP 'install.log'
+          & powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 @installArgs *> $log
+          $code = $LASTEXITCODE
+          Get-Content $log
+          if ($code -ne 0) {
+            $tail = (Get-Content $log -Tail 25) -join '%0A'
+            Write-Host "::error title=install.ps1 exited $code::$tail"
+            exit $code
+          }
           if (-not (Test-Path "$env:LOCALAPPDATA\AppleMusicDRP\git\cmd\git.exe")) { throw "MinGit was not installed" }
 
       - name: Dry run against a client (Windows)
         if: runner.os == 'Windows'
         shell: powershell
         run: |
-          .\install.ps1 --dry-run --target vesktop --yes
-          if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 4) { exit $LASTEXITCODE }
+          & powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 --dry-run --target vesktop --yes
+          if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 4) { Write-Host "::error title=dry run::exit $LASTEXITCODE"; exit $LASTEXITCODE }
           exit 0
