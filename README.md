@@ -156,6 +156,23 @@ each step without changing anything.
 Inside: `node/` (private Node.js), `tools/` (pnpm), `git/` (Windows, only if needed), `vencord/`
 (the Vencord git clone the client loads) and `state.json` (what was installed where).
 
+### Checking it on a real machine
+
+CI builds and dry-runs the installer on Linux, macOS and Windows, but it has no Apple Music account
+and no Discord login. Before calling a platform done, check by hand, once with **Vesktop** and once
+with the **official Discord app**:
+
+- [ ] Install with the one-liner for that OS; it finishes with "Done."
+- [ ] Restart the client: your other enabled Vencord plugins and their settings are unchanged.
+- [ ] Enable AppleMusicDRP. Play a track: the Listening card shows on your profile and the player
+      shows above the account panel; play/pause and skip work.
+- [ ] Play a radio station: the player shows station tiles instead of skip buttons, and a tile
+      switches station.
+- [ ] Settings → Vencord → Updater → "Check for updates" works, and AppleMusicDRP is still there after
+      an update and restart.
+- [ ] Run the installer again: it updates without asking anything.
+- [ ] Run it with `--uninstall`: after a restart the client is exactly as before.
+
 ### Manual install
 
 If you already build Vencord yourself and want to do it by hand: copy `appleMusicDRP.desktop` into

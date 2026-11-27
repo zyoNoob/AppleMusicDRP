@@ -1,0 +1,108 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  linux-tests:
+    name: Plugin + installer tests (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: D-Bus + GObject for the fake Sidra
+        run: sudo apt-get update && sudo apt-get install -y python3-gi gir1.2-glib-2.0 dbus
+
+      - name: Vencord checkout (dev prerequisite)
+        run: |
+          git clone --depth 1 https://github.com/Vendicated/Vencord.git Vencord
+          cd Vencord
+          echo "PNPM=pnpm@$(node -p "require('./package.json').packageManager.split('@')[1].split('+')[0]")" >> "$GITHUB_ENV"
+      - run: cd Vencord && npx -y "$PNPM" install --frozen-lockfile
+
+      - name: Installer unit tests
+        run: node --test installer/test/
+      - run: node dev/test-names.mjs
+      - run: node dev/test-mpris-parse.mjs
+      - run: node dev/test-toolpath.mjs
+      - name: Linux backend against a fake Sidra
+        run: dbus-run-session -- node dev/test-linux.mjs
+
+      - name: Typecheck and build Vencord with the plugin
+        run: |
+          cp -r appleMusicDRP.desktop Vencord/src/userplugins/
+          cd Vencord
+          npx -y "$PNPM" test:ts
+          npx -y "$PNPM" build
+          grep -q AppleMusicDRP dist/vencordDesktopMain.js
+
+  bootstrap:
+    name: One-command install (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      AMDRP_SOURCE: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Bootstrap from a clean machine and build (sh)
+        if: runner.os != 'Windows'
+        run: sh install.sh --build-only
+
+      - name: Bootstrap from a clean machine and build (Windows PowerShell 5.1)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: .\install.ps1 --build-only
+
+      - name: Built files are in the data folder
+        shell: bash
+        run: |
+          node --input-type=module -e '
+            import { existsSync } from "node:fs";
+            import { homedir } from "node:os";
+            import { join } from "node:path";
+            import { dataDir } from "./installer/lib/paths.mjs";
+            const dist = join(dataDir({ platform: process.platform, env: process.env, home: homedir() }), "vencord", "dist");
+            const missing = ["patcher.js", "vencordDesktopMain.js", "vencordDesktopPreload.js", "vencordDesktopRenderer.js", "vencordDesktopRenderer.css"]
+              .filter(f => !existsSync(join(dist, f)));
+            if (missing.length) { console.error("missing in " + dist + ": " + missing.join(", ")); process.exit(1); }
+            console.log("ok: " + dist);'
+
+      - name: Rerun is an update (sh)
+        if: runner.os != 'Windows'
+        run: sh install.sh --build-only
+
+      - name: Dry run against a client (sh)
+        if: runner.os != 'Windows'
+        run: |
+          set +e
+          sh install.sh --dry-run --target vesktop --yes
+          code=$?
+          [ "$code" = 0 ] || [ "$code" = 4 ]  # 4 = refused: no Vesktop on the runner
+
+      - name: Without git on PATH, the installer brings MinGit (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $env:Path = ($env:Path -split ';' | Where-Object { $_ -and $_ -notmatch '\\Git\\' }) -join ';'
+          if (Get-Command git -ErrorAction SilentlyContinue) { throw "git still on PATH: $((Get-Command git).Source)" }
+          .\install.ps1 --build-only
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path "$env:LOCALAPPDATA\AppleMusicDRP\git\cmd\git.exe")) { throw "MinGit was not installed" }
+
+      - name: Dry run against a client (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          .\install.ps1 --dry-run --target vesktop --yes
+          if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 4) { exit $LASTEXITCODE }
+          exit 0
