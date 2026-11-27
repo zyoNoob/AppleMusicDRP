@@ -1,4 +1,4 @@
-# AppleMusicWindowsRichPresence
+# AppleMusicDRP
 
 Discord rich presence for **Apple Music on Windows**.
 

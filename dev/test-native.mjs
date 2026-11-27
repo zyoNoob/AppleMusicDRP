@@ -40,7 +40,7 @@ const outdir = mkdtempSync(join(tmpdir(), "vc-am-native-"));
 const outfile = join(outdir, "native.mjs");
 
 await esbuild.build({
-    entryPoints: [join(ROOT, "appleMusicWindows.desktop", "native.ts")],
+    entryPoints: [join(ROOT, "appleMusicDRP.desktop", "native.ts")],
     outfile,
     bundle: true,
     format: "esm",

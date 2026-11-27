@@ -19,7 +19,7 @@ import hoverOnlyStyle from "./hoverOnly.css?managed";
 import { Player } from "./PlayerComponent";
 import { setRefreshHandler, setTrack } from "./store";
 
-export const Native = VencordNative.pluginHelpers.AppleMusicWindowsRichPresence as PluginNative<typeof import("./native")>;
+export const Native = VencordNative.pluginHelpers.AppleMusicDRP as PluginNative<typeof import("./native")>;
 
 /** Which transport commands the media session says it accepts right now. */
 export interface TrackControls {
@@ -77,7 +77,7 @@ function setActivity(activity: Activity | null) {
     FluxDispatcher.dispatch({
         type: "LOCAL_ACTIVITY_UPDATE",
         activity,
-        socketId: "AppleMusicWindows",
+        socketId: "AppleMusicDRP",
     });
 }
 
@@ -332,8 +332,8 @@ function DetectedSources() {
 }
 
 export default definePlugin({
-    name: "AppleMusicWindowsRichPresence",
-    description: "Discord rich presence & player controls for Apple Music on Windows and macOS.",
+    name: "AppleMusicDRP",
+    description: "Discord rich presence & player controls for Apple Music on Windows, macOS and Linux.",
     tags: ["Activity", "Media"],
     authors: [{ name: "Brian Simmons", id: 0n }],
     hidden: !IS_WINDOWS && !IS_MAC,
@@ -420,7 +420,7 @@ export default definePlugin({
 
     updatePresence() {
         this.refresh().catch(error => {
-            console.error("[AppleMusicWindowsRichPresence] refresh failed:", error);
+            console.error("[AppleMusicDRP] refresh failed:", error);
         });
     },
 

@@ -10,7 +10,7 @@ import { fileURLToPath } from "url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-const tsSource = readFileSync(join(ROOT, "appleMusicWindows.desktop", "smtcScript.ts"), "utf8");
+const tsSource = readFileSync(join(ROOT, "appleMusicDRP.desktop", "smtcScript.ts"), "utf8");
 const original = readFileSync(join(ROOT, "dev", "smtc.ps1"), "utf8").replace(/\r\n/g, "\n");
 
 // Strip the TS-only `export` keyword and evaluate as plain JS.

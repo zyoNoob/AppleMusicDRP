@@ -9,7 +9,7 @@ import { fileURLToPath } from "url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = join(ROOT, "dev", "smtc.ps1");
-const OUT = join(ROOT, "appleMusicWindows.desktop", "smtcScript.ts");
+const OUT = join(ROOT, "appleMusicDRP.desktop", "smtcScript.ts");
 
 const ps = readFileSync(SRC, "utf8").replace(/\r\n/g, "\n");
 

@@ -134,7 +134,7 @@ export function Player() {
             // next scheduled poll rather than leaving the button state stale.
             setTimeout(requestRefresh, 350);
         } catch (error) {
-            console.error("[AppleMusicWindowsRichPresence] command failed:", error);
+            console.error("[AppleMusicDRP] command failed:", error);
         } finally {
             setBusy(false);
         }

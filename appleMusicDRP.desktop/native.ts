@@ -25,7 +25,7 @@ const READY_TIMEOUT_MS = 15000;
 const MAX_CONSECUTIVE_FAILURES = 3;
 const FAILURE_COOLDOWN_MS = 60_000;
 
-const LOG_PREFIX = "[AppleMusicWindowsRichPresence]";
+const LOG_PREFIX = "[AppleMusicDRP]";
 
 // Apple's artwork CDN. The iTunes lookup itself runs here in the main process
 // and so is not subject to the renderer's CSP, but the panel player renders the

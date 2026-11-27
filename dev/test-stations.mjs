@@ -42,7 +42,7 @@ globalThis.__opened = opened;
 
 const outfile = join(mkdtempSync(join(tmpdir(), "vc-am-stations-")), "native.mjs");
 await esbuild.build({
-    entryPoints: [join(ROOT, "appleMusicWindows.desktop", "native.ts")],
+    entryPoints: [join(ROOT, "appleMusicDRP.desktop", "native.ts")],
     outfile, bundle: true, format: "esm", platform: "node", target: "node22",
     plugins: [stubs], logLevel: "warning"
 });
@@ -50,7 +50,7 @@ await esbuild.build({
 const native = await import(pathToFileURL(outfile).href);
 
 // Read the default station list straight out of the source of truth.
-const stationsSrc = readFileSync(join(ROOT, "appleMusicWindows.desktop", "stations.ts"), "utf8");
+const stationsSrc = readFileSync(join(ROOT, "appleMusicDRP.desktop", "stations.ts"), "utf8");
 const stations = [...stationsSrc.matchAll(/\{ name: "([^"]+)", url: "([^"]+)" \}/g)]
     .map(([, name, url]) => ({ name, url }));
 

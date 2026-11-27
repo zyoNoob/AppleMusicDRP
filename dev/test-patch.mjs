@@ -7,7 +7,7 @@ const canonicalize = re =>
     new RegExp(re.source.replaceAll(/(\\*)\\i/g, (m, esc) =>
         esc.length % 2 === 0 ? `${esc}(?:[A-Za-z_$][\\w$]*)` : m.slice(1)), re.flags);
 
-const SELF = 'Vencord.Plugins.plugins["AppleMusicWindowsRichPresence"]';
+const SELF = 'Vencord.Plugins.plugins["AppleMusicDRP"]';
 const SPOTIFY = 'Vencord.Plugins.plugins["SpotifyControls"]';
 
 const match = canonicalize(/(?<=\i\.jsxs?\)\()([^,{}]+),{(?=[^}]*?userTag:\i,occluded:)/);

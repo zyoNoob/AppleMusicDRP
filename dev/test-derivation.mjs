@@ -9,7 +9,7 @@ import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const PLUGIN = join(ROOT, "appleMusicWindows.desktop");
+const PLUGIN = join(ROOT, "appleMusicDRP.desktop");
 const UPSTREAM = process.argv[2];
 
 if (!UPSTREAM) {

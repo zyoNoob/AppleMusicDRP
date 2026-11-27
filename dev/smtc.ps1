@@ -1,4 +1,4 @@
-# Vencord AppleMusicWindowsRichPresence - Windows media session (SMTC) helper.
+# Vencord AppleMusicDRP - Windows media session (SMTC) helper.
 #
 # Long-lived request/response host. Reads one JSON request line from stdin and
 # writes exactly one compact JSON line to stdout per request.

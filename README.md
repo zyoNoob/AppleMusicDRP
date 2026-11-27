@@ -8,7 +8,7 @@ plugin talks to the macOS Music app over AppleScript, so it only runs on a Mac. 
 popup on the volume flyout — so it works with the Apple Music app from the Microsoft Store and with
 iTunes for Windows.
 
-See [`appleMusicWindows.desktop/README.md`](appleMusicWindows.desktop/README.md) for what it shows,
+See [`appleMusicDRP.desktop/README.md`](appleMusicDRP.desktop/README.md) for what it shows,
 how it works, and the Apple-Music-specific quirks it works around.
 
 ## What it looks like
@@ -50,7 +50,7 @@ links. Reported upstream as [Vencord#4593](https://github.com/Vendicated/Vencord
 ## Layout
 
 ```
-appleMusicWindows.desktop/   <- copy this whole folder into Vencord's src/userplugins/
+appleMusicDRP.desktop/   <- copy this whole folder into Vencord's src/userplugins/
   index.tsx                  Discord-side plugin: settings, activity, panel patch
   native.ts                  Node-side: PowerShell helper + iTunes lookup
   PlayerComponent.tsx        The play/pause + skip player above the account panel
@@ -110,15 +110,15 @@ pnpm install --frozen-lockfile
 mkdir src\userplugins
 ```
 
-Copy the `appleMusicWindows.desktop` folder into `src\userplugins\`, so you end up with
-`src\userplugins\appleMusicWindows.desktop\index.tsx`.
+Copy the `appleMusicDRP.desktop` folder into `src\userplugins\`, so you end up with
+`src\userplugins\appleMusicDRP.desktop\index.tsx`.
 
 Or link it, so edits here show up without copying again:
 
 ```powershell
 # from the Vencord folder, in an elevated terminal
-New-Item -ItemType Junction -Path src\userplugins\appleMusicWindows.desktop `
-         -Target C:\Users\bsims\vencord-plugins\apple-music\appleMusicWindows.desktop
+New-Item -ItemType Junction -Path src\userplugins\appleMusicDRP.desktop `
+         -Target C:\Users\bsims\vencord-plugins\apple-music\appleMusicDRP.desktop
 ```
 
 ### 3. Build and inject
@@ -129,7 +129,7 @@ pnpm inject
 ```
 
 Restart Discord, open **Settings → Vencord → Plugins**, and enable
-**AppleMusicWindowsRichPresence**.
+**AppleMusicDRP**.
 
 ## Developing
 
@@ -170,7 +170,7 @@ default to `../Vencord`.
 **Nothing shows up.** Open the plugin's settings and press **Show detected media sources**. If Apple
 Music isn't listed, Windows itself isn't seeing it — check that its controls appear in the volume
 flyout. If it *is* listed but presence is empty, check Discord's console (`Ctrl+Shift+I`) for
-`[AppleMusicWindowsRichPresence]`.
+`[AppleMusicDRP]`.
 
 **Wrong artwork or wrong song.** Artwork comes from an iTunes Search API lookup by name, so an obscure
 or regionally-unavailable track can miss. Live radio reports no duration, so it gets no seek bar; an

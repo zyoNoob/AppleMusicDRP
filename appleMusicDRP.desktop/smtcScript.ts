@@ -11,7 +11,7 @@
 // to a temp file at runtime. Vencord bundles native.ts with esbuild and does
 // not copy loose assets, so the script cannot just be read from the plugin dir.
 
-export const SMTC_SCRIPT = `# Vencord AppleMusicWindowsRichPresence - Windows media session (SMTC) helper.
+export const SMTC_SCRIPT = `# Vencord AppleMusicDRP - Windows media session (SMTC) helper.
 #
 # Long-lived request/response host. Reads one JSON request line from stdin and
 # writes exactly one compact JSON line to stdout per request.

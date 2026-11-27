@@ -33,7 +33,7 @@ export function setTrack(track: TrackData | null) {
         try {
             listener();
         } catch (error) {
-            console.error("[AppleMusicWindowsRichPresence] store listener threw:", error);
+            console.error("[AppleMusicDRP] store listener threw:", error);
         }
     }
 }
