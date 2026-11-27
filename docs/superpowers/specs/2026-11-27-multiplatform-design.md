@@ -33,7 +33,8 @@ engine. Sidra is that engine; this project makes the plugin read it.
    - installs every dependency it needs itself,
    - fetches Vencord, adds the plugin, builds it,
    - wires the build into Vesktop and/or the official Discord app,
-   - acts as the updater when run again,
+   - keeps Vencord's own automatic updates working (see "Staying updated"),
+   - acts as a repair/update tool when run again,
    - can uninstall what it did.
 4. **Setup repo integration**: on Linux desktop installs, `setup.sh` runs the
    installer for the Discord client chosen during setup, and `update.sh` reruns
@@ -181,9 +182,18 @@ dependencies.
   2. Downloads an official Node.js LTS build (>= 22, Vencord's
      `engines.node`) into `<data>/node`, verifying it against Node's published
      `SHASUMS256.txt`. Reuses it on later runs unless a newer LTS is wanted.
-  3. Gets the AppleMusicDRP source. If run from a checkout, use that checkout.
+  3. Makes sure `git` is available (needed so Vencord's own updater works):
+     - Linux: use the system `git`; if missing, stop with the distro's
+       one-line install command (the installer does not change system
+       packages itself).
+     - macOS: use the system `git`; if it is only Apple's stub, stop and tell
+       the user to run `xcode-select --install`.
+     - Windows: use `git` from PATH if present, else download MinGit (Git for
+       Windows' portable build) into `<data>/git`, verified against the
+       release asset's published SHA-256.
+  4. Gets the AppleMusicDRP source. If run from a checkout, use that checkout.
      If run piped from the web, download the repo archive for `main`.
-  4. Runs the core with the private Node, passing through all arguments.
+  5. Runs the core with the private Node, passing through all arguments.
 - One-liners for the README:
   - `curl -fsSL https://raw.githubusercontent.com/zyoNoob/AppleMusicDRP/main/install.sh | sh`
   - `irm https://raw.githubusercontent.com/zyoNoob/AppleMusicDRP/main/install.ps1 | iex`
@@ -194,8 +204,8 @@ dependencies.
 - Linux: `${XDG_DATA_HOME:-$HOME/.local/share}/AppleMusicDRP`
 - macOS: `~/Library/Application Support/AppleMusicDRP`
 - Windows: `%LOCALAPPDATA%\AppleMusicDRP`
-- Contents: `node/`, `vencord/` (the private Vencord checkout), and
-  `state.json` (which targets were installed, Vencord version used, for
+- Contents: `node/`, `git/` (Windows only, when MinGit was needed),
+  `vencord/` (the private Vencord git clone), and `state.json` (which targets were installed, Vencord version used, for
   updates and uninstall).
 
 **Core steps (`install.mjs` or similar):**
@@ -203,11 +213,12 @@ dependencies.
    `package.json`. Node 25+ no longer ships Corepack, so install that exact
    pnpm version into the private Node prefix (for example with the private
    `npm`). Use whatever version Vencord's `package.json` names.
-2. **Vencord source:** download the source archive of Vencord `main` from
-   GitHub into `<data>/vencord` (no git needed). Option to pin a tag or commit
-   (`--vencord-ref`). Vencord's build calls `git` only when `VENCORD_HASH` and
-   `VENCORD_REMOTE` are unset, so set `VENCORD_HASH` to the commit from the
-   archive and `VENCORD_REMOTE=Vendicated/Vencord`.
+2. **Vencord source:** `git clone https://github.com/Vendicated/Vencord.git`
+   into `<data>/vencord` on the `main` branch, or `git pull --ff-only` if it
+   exists. A real clone is what lets Vencord's built-in updater keep working
+   (see "Staying updated"). Option to pin a tag or commit (`--vencord-ref`);
+   a pinned clone is detached, so Vencord's updater cannot move it and the
+   installer says so.
 3. **Plugin:** copy (not link: links need extra rights on Windows) the plugin
    folder into `<data>/vencord/src/userplugins/appleMusicDRP.desktop/`,
    replacing any previous copy.
@@ -240,8 +251,8 @@ dependencies.
   `VENCORD_USER_DATA_DIR=<vencord dir>` and `VENCORD_DEV_INSTALL=1`, so the
   injected Discord loads the private build. Pass the branch/location flags so
   it runs non-interactively. Notes:
-  - Discord updates can undo the injection, especially on Windows. Rerunning
-    the installer repairs it; say so in the output and README.
+  - If a Discord update ever drops the injection, rerunning the installer
+    repairs it; say so in the output and README.
   - On Linux, the `.deb` Discord lives in `/usr/share/discord`, so injection
     needs `sudo`. That is the one allowed privilege escalation.
 - **Flatpak Vesktop / Flatpak Discord on Linux (my call): not supported in
@@ -275,12 +286,45 @@ Other rules:
 - Vencord settings (enabled plugins, plugin settings) live in the client's data
   directory, not in the build, so switching between stock and private builds
   keeps them. The builder confirms this holds for Discord as well as Vesktop.
-- The private build is an archive checkout without git, so Vencord's in-app
-  updater cannot update it; rerunning the installer (or `update.sh`) is the
-  update path. Say so in the README.
+- The private build must keep updating itself exactly like stock Vencord;
+  see "Staying updated".
 - How to read which build a Discord install is injected with (per OS) is left
   to the builder; the official Vencord installer's patch format is the place
   to look.
+
+### Staying updated
+
+Stock Vencord updates itself, which matters because Discord updates often
+break client mods. Swapping a stock user onto the private build must not take
+that away.
+
+How Vencord updates a source build (`src/main/updater/git.ts`): it runs
+`git fetch` / `git pull` in the checkout, then `node scripts/build/build.mjs`,
+both found through the Discord/Vesktop process's `PATH`. With the
+"Automatically update" setting (on by default) this happens on startup and the
+user gets the usual "Vencord has been updated, restart" notice. Vencord's
+`.gitignore` lists `src/userplugins`, so `git pull` never touches the copied
+plugin, and the rebuild includes it.
+
+So:
+- The private Vencord is a git clone (Part 3, step 2).
+- **`PATH` shim (plugin code, `native.ts`):** at module load, before anything
+  else, prepend the installer's private tool directories to
+  `process.env.PATH` when they exist: `<data>/node/bin` (Windows:
+  `<data>\node`) and, on Windows, `<data>\git\cmd`. `<data>` is computed with
+  the same per-OS rule as the installer. Plugin natives load at Vencord's main
+  start, before the renderer asks the updater to run, so the updater finds the
+  private `node` (>= 22) and `git`. Without this, a machine with no system
+  Node, or an older one, could not apply updates.
+- Vencord's updater does not reinstall `node_modules`. If an upstream change
+  adds a dependency, its build fails and Vencord shows the error; rerunning
+  the installer (which runs `pnpm install`) fixes it. Say so in the README and
+  in the installer's final output.
+- On Windows, Vencord's patcher already re-injects into new Discord versions
+  after Discord's own updater runs, for dev builds as well as stock, so a
+  Discord update does not drop the injection. Rerunning the installer remains
+  the repair path if it ever does.
+- Users on their own checkout keep whatever update setup they already had.
 
 ### Part 4: Setup repo hook-up (`zyoNoob/setup`)
 
@@ -302,7 +346,10 @@ Other rules:
   writing (read it from `package.json`, don't hardcode).
 - Vencord build: `gitHash = process.env.VENCORD_HASH || git rev-parse`, and the
   git-remote plugin uses `process.env.VENCORD_REMOTE || git remote get-url
-  origin`.
+  origin` (both satisfied by the git clone).
+- Vencord updater: `IS_STANDALONE` builds use the HTTP updater (downloads
+  release files, which would drop userplugins); source builds use the git
+  updater described above. `pnpm build` produces a source build.
 - Vencord `pnpm inject` = `node scripts/runInstaller.mjs -- --install`;
   `uninject` = `... -- --uninstall`.
 - Vesktop: the setting key is `vencordDir`, stored in `state.json`. Vesktop
@@ -353,8 +400,12 @@ Other rules:
 - On Linux with Sidra playing, Vesktop shows the AppleMusicDRP presence card
   and player; play/pause/next/previous work; radio shows station tiles.
 - The Windows and macOS code paths behave as before under the new name.
-- `install.sh` / `install.ps1` take a machine with no Node, no pnpm and no git
-  to a working plugin in Vesktop or Discord, and rerunning updates it.
+- `install.sh` / `install.ps1` take a machine with no Node and no pnpm (and,
+  on Windows, no git) to a working plugin in Vesktop or Discord, and rerunning
+  repairs/updates it.
+- After install, Vencord's own updater (Settings → Vencord → Updater) can
+  fetch and apply an update on a machine whose only Node is the private one,
+  and the plugin is still present after the restart.
 - On a machine that already runs its own Vencord checkout with other
   userplugins, install adds AppleMusicDRP to that checkout and every other
   plugin and setting still works; uninstall removes only AppleMusicDRP.
