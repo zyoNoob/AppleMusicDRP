@@ -31,9 +31,19 @@ const read = file => existsSync(file) ? readFileSync(file, "utf8") : "";
 const indexSrc = read(join(PLUGIN, "index.tsx"));
 const nativeSrc = read(join(PLUGIN, "native.ts"));
 const self = fileURLToPath(import.meta.url);
+// Deliberate mentions of the old name: the installer looks for leftover hand-added
+// copies by it, and the README tells people about them.
+const ALLOWED = {
+    "installer/lib/vencord.mjs": [/AppleMusicWindowsRichPresence/g, /appleMusicWindows\.desktop/g],
+    "installer/test/vencord.test.mjs": [/AppleMusicWindowsRichPresence/g, /appleMusicWindows\.desktop/g],
+    "installer/test/plan.test.mjs": [/appleMusicWindows\.desktop/g, /appleMusicWindows\\\.desktop/g],
+    "README.md": [/the old\s+`appleMusicWindows\.desktop`/g]
+};
 const offenders = walk(ROOT)
-    .filter(file => file !== self && OLD.test(read(file)))
-    .map(file => relative(ROOT, file));
+    .filter(file => file !== self)
+    .map(file => [relative(ROOT, file).split("\\").join("/"), read(file)])
+    .filter(([rel, src]) => OLD.test((ALLOWED[rel] ?? []).reduce((text, allowed) => text.replace(allowed, ""), src)))
+    .map(([rel]) => rel);
 
 check("old folder gone", !existsSync(join(ROOT, "appleMusicWindows.desktop")));
 check("new folder exists", existsSync(join(PLUGIN, "index.tsx")));

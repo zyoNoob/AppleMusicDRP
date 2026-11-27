@@ -78,7 +78,16 @@ async function pnpmFor(dir, ex) {
     const path = pathFor(ex.platform);
     const version = ex.dryRun && !existsSync(path.join(dir, "package.json")) ? "<Vencord's pinned version>" : pnpmVersion(dir);
     if (!ex.pnpm.has(version)) {
-        ex.pnpm.set(version, await ensurePnpm(path.join(ex.data, "tools"), version, ex.run, ex.platform, ex.node, npmCliFor(ex.node, ex.platform)));
+        const tools = path.join(ex.data, "tools");
+        const npmCli = npmCliFor(ex.node, ex.platform);
+        if (ex.dryRun) {
+            // Nothing gets installed in a dry run, so there is no entry to look up yet.
+            await ex.run(ex.node, [npmCli, "install", "--global", "--prefix", tools, `pnpm@${version}`]);
+            const modules = ex.platform === "win32" ? path.join(tools, "node_modules") : path.join(tools, "lib", "node_modules");
+            ex.pnpm.set(version, path.join(modules, "pnpm", "bin", "pnpm.mjs"));
+        } else {
+            ex.pnpm.set(version, await ensurePnpm(tools, version, ex.run, ex.platform, ex.node, npmCli));
+        }
     }
     return ex.pnpm.get(version);
 }

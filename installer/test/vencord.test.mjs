@@ -80,29 +80,54 @@ test("git failure throws", async () => {
 
 test("pnpm version from packageManager", () => assert.equal(pnpmVersion(fakeCheckout(tmp())), "12.15.0"));
 
+/** A fake `npm install` that lays down a pnpm package with the given bin files. */
+const installsPnpm = (prefix, files) => () => {
+    const bin = join(prefix, "lib", "node_modules", "pnpm", "bin");
+    mkdirSync(bin, { recursive: true });
+    for (const f of files) writeFileSync(join(bin, f), "#!/usr/bin/env node");
+    return 0;
+};
+
 test("ensurePnpm installs exact version with private npm", async () => {
     const nodeDir = tmp();
-    const { run, calls } = fakeRun();
+    const { run, calls } = fakeRun(installsPnpm(nodeDir, ["pnpm.mjs"]));
     const pnpm = await ensurePnpm(nodeDir, "12.15.0", run, "linux");
-    assert.equal(pnpm, join(nodeDir, "lib", "node_modules", "pnpm", "bin", "pnpm.cjs"));
+    assert.equal(pnpm, join(nodeDir, "lib", "node_modules", "pnpm", "bin", "pnpm.mjs"));
     assert.equal(calls.length, 1);
     assert.deepEqual(calls[0][1], [join(nodeDir, "lib", "node_modules", "npm", "bin", "npm-cli.js"), "install", "--global", "--prefix", nodeDir, "pnpm@12.15.0"]);
+});
+
+test("ensurePnpm falls back to bin/pnpm.cjs for pnpm before 11", async () => {
+    const nodeDir = tmp();
+    const { run } = fakeRun(installsPnpm(nodeDir, ["pnpm.cjs"]));
+    assert.equal(await ensurePnpm(nodeDir, "9.15.0", run, "linux"), join(nodeDir, "lib", "node_modules", "pnpm", "bin", "pnpm.cjs"));
 });
 
 test("ensurePnpm skips when already that version", async () => {
     const nodeDir = tmp();
     const pkg = join(nodeDir, "lib", "node_modules", "pnpm");
-    mkdirSync(pkg, { recursive: true });
+    mkdirSync(join(pkg, "bin"), { recursive: true });
     writeFileSync(join(pkg, "package.json"), JSON.stringify({ version: "12.15.0" }));
+    writeFileSync(join(pkg, "bin", "pnpm.mjs"), "");
     const { run, calls } = fakeRun();
-    await ensurePnpm(nodeDir, "12.15.0", run, "linux");
+    assert.equal(await ensurePnpm(nodeDir, "12.15.0", run, "linux"), join(pkg, "bin", "pnpm.mjs"));
     assert.equal(calls.length, 0);
+});
+
+test("ensurePnpm with no usable entry after install throws", async () => {
+    const { run } = fakeRun();
+    await assert.rejects(ensurePnpm(tmp(), "12.15.0", run, "linux"), /no bin\/pnpm\.mjs or bin\/pnpm\.cjs/);
 });
 
 test("ensurePnpm windows layout", async () => {
     const nodeDir = tmp();
-    const { run } = fakeRun();
-    assert.equal(await ensurePnpm(nodeDir, "12.15.0", run, "win32"), join(nodeDir, "node_modules", "pnpm", "bin", "pnpm.cjs"));
+    const { run } = fakeRun(() => {
+        const bin = join(nodeDir, "node_modules", "pnpm", "bin");
+        mkdirSync(bin, { recursive: true });
+        writeFileSync(join(bin, "pnpm.mjs"), "");
+        return 0;
+    });
+    assert.equal(await ensurePnpm(nodeDir, "12.15.0", run, "win32"), join(nodeDir, "node_modules", "pnpm", "bin", "pnpm.mjs"));
 });
 
 test("copyPlugin into path with spaces", () => {

@@ -1,15 +1,18 @@
-# Apple Music Rich Presence for Vencord (Windows)
+# AppleMusicDRP: Apple Music rich presence for Vencord
 
-A Vencord **userplugin** that brings Apple Music rich presence to Windows.
+A Vencord **userplugin** that shows Apple Music as a Discord "Listening" activity and puts a small
+player (artwork, play/pause, skip, radio station tiles) above your account panel. It works on
+**Windows, macOS and Linux**, in **Vesktop** and in the **official Discord app**.
 
-Vencord's official [`appleMusic.desktop`](https://github.com/Vendicated/Vencord/tree/main/src/plugins/appleMusic.desktop)
-plugin talks to the macOS Music app over AppleScript, so it only runs on a Mac. This one reads the
-**Windows System Media Transport Controls** (SMTC) instead — the same thing that fills in the media
-popup on the volume flyout — so it works with the Apple Music app from the Microsoft Store and with
-iTunes for Windows.
+| Platform | Reads playback from |
+| --- | --- |
+| Windows | the Apple Music app (Microsoft Store) or iTunes, through the Windows media session (SMTC) |
+| macOS | the Music app (or iTunes on older macOS), through `osascript` |
+| Linux | [Sidra](https://github.com/wimpysworld/sidra), over MPRIS |
 
-See [`appleMusicDRP.desktop/README.md`](appleMusicDRP.desktop/README.md) for what it shows,
-how it works, and the Apple-Music-specific quirks it works around.
+Vencord's own Apple Music plugin only runs on a Mac. See
+[`appleMusicDRP.desktop/README.md`](appleMusicDRP.desktop/README.md) for what it shows, how it works,
+and the Apple-Music-specific quirks it works around.
 
 ## What it looks like
 
@@ -52,7 +55,9 @@ links. Reported upstream as [Vencord#4593](https://github.com/Vendicated/Vencord
 ```
 appleMusicDRP.desktop/   <- copy this whole folder into Vencord's src/userplugins/
   index.tsx                  Discord-side plugin: settings, activity, panel patch
-  native.ts                  Node-side: PowerShell helper + iTunes lookup
+  native.ts                  Node-side: per-OS backends + iTunes lookup
+  linux.ts                   Linux backend: Sidra over MPRIS (busctl)
+  toolPath.ts                Puts the installer's node/git on PATH for Vencord's updater
   PlayerComponent.tsx        The play/pause + skip player above the account panel
   store.ts                   Shares the polled track data with the player
   stations.ts                Default radio stations + link parsing
@@ -60,7 +65,18 @@ appleMusicDRP.desktop/   <- copy this whole folder into Vencord's src/userplugin
   hoverOnly.css              Toggled on by the "hover controls" setting
   smtcScript.ts              GENERATED from dev/smtc.ps1
   README.md
+install.sh, install.ps1      One-command installers (Linux/macOS, Windows)
+installer/                   The installer core (plain Node, no dependencies)
+  cli.mjs                    Entry point: detect, plan, run
+  lib/                       args, paths, state, run, vencord, vesktop, discord, plan
+  test/                      node --test installer/test/
 dev/                         Not shipped - source of truth + test harnesses
+  lib/bundle.mjs             Bundles a plugin module for the tests below
+  test-names.mjs             The rename and the Linux UI copy
+  test-mpris-parse.mjs       Sidra MPRIS parsing (no D-Bus needed)
+  test-linux.mjs             native.ts/linux.ts against a fake Sidra (dbus-run-session)
+  fake-mpris.py              The fake Sidra used by test-linux.mjs
+  test-toolpath.mjs          Plugin and installer agree on the data folder
   smtc.ps1                   The PowerShell media-session helper
   gen-script.mjs             Embeds smtc.ps1 into smtcScript.ts
   harness.mjs                Drive the helper outside Discord
@@ -80,56 +96,70 @@ dev/                         Not shipped - source of truth + test harnesses
 assets/                      Screenshots used by this README
 ```
 
-## Requirements
-
-- Windows 10 1809 or newer (SMTC), which the Apple Music app already requires
-- Windows PowerShell 5.1 — ships with Windows; **not** PowerShell 7
-- A **source install** of Vencord (the official installer's build cannot load userplugins)
-- Node.js 18+ and pnpm
-
 ## Installing
 
-> [!IMPORTANT]
-> Userplugins require building Vencord from source. Running `pnpm inject` **replaces** the build that
-> the official Vencord installer put in place. To go back, run `pnpm uninject` in the source folder and
-> re-run the official installer.
+One command installs everything it needs (a private Node.js, pnpm, Vencord's source) into its own
+folder, builds Vencord with the plugin, and points your client at that build.
 
-### 1. Get a Vencord source install
+**Linux / macOS**
 
-Follow the [official guide](https://docs.vencord.dev/installing/), or:
-
-```powershell
-git clone https://github.com/Vendicated/Vencord
-cd Vencord
-pnpm install --frozen-lockfile
+```sh
+curl -fsSL https://raw.githubusercontent.com/zyoNoob/AppleMusicDRP/main/install.sh | sh
+# pick the client yourself:
+curl -fsSL https://raw.githubusercontent.com/zyoNoob/AppleMusicDRP/main/install.sh | sh -s -- --target vesktop
 ```
 
-### 2. Add the plugin
+**Windows** (Windows PowerShell)
 
 ```powershell
-mkdir src\userplugins
+irm https://raw.githubusercontent.com/zyoNoob/AppleMusicDRP/main/install.ps1 | iex
+# with options:
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/zyoNoob/AppleMusicDRP/main/install.ps1))) --target stable
 ```
 
-Copy the `appleMusicDRP.desktop` folder into `src\userplugins\`, so you end up with
-`src\userplugins\appleMusicDRP.desktop\index.tsx`.
+Then restart the client and enable **AppleMusicDRP** in **Settings → Vencord → Plugins**.
 
-Or link it, so edits here show up without copying again:
+Targets are `vesktop`, `stable`, `ptb` and `canary`. With one client installed it just uses it;
+with several it asks (or pass `--target`). Run with `--help` for every option, or `--dry-run` to see
+each step without changing anything.
 
-```powershell
-# from the Vencord folder, in an elevated terminal
-New-Item -ItemType Junction -Path src\userplugins\appleMusicDRP.desktop `
-         -Target C:\Users\bsims\vencord-plugins\apple-music\appleMusicDRP.desktop
-```
+### It adds to your setup, it doesn't replace it
 
-### 3. Build and inject
+| What your client runs now | What the installer does | Uninstall puts back |
+| --- | --- | --- |
+| Your own Vencord source checkout | Copies the plugin into its `src/userplugins` and rebuilds it. Your Vencord version, other plugins and settings stay as they are. | Removes only AppleMusicDRP and rebuilds |
+| Stock Vencord (Vesktop's built-in, or the official installer) | Builds the same upstream Vencord plus this plugin in its own folder and points the client at it. Your Vencord settings carry over. | Vesktop's built-in Vencord / stock Vencord |
+| Plain Discord | Injects that build | Plain Discord |
+| Another client mod (Equicord, BetterDiscord, ...) | Nothing; it tells you what it found | — |
 
-```powershell
-pnpm build
-pnpm inject
-```
+- **Old copies:** if your checkout still has a hand-added copy of this plugin (the old
+  `appleMusicWindows.desktop`), the installer stops and lists it, because both would load. Remove it,
+  or pass `--allow-old-plugin`.
+- **Vesktop must be closed** when the installer changes which Vencord it loads (it rewrites its
+  settings when it quits). The installer tells you if it is still running.
+- **Updates:** Vencord keeps updating itself as usual (Settings → Vencord → Updater), and the plugin
+  survives every update. If an update ever fails to build, rerun the install command: **rerunning
+  repairs and updates**.
+- **Uninstall:** run the same command with `--uninstall`.
+- **Flatpak** Vesktop or Discord are not supported: the sandbox blocks the plugin.
+- **Needs:** git on Linux and macOS (`sudo apt install git`, or `xcode-select --install`); on
+  Windows the installer fetches a portable git if you don't have one. Linux also needs Sidra.
 
-Restart Discord, open **Settings → Vencord → Plugins**, and enable
-**AppleMusicDRP**.
+### Where things go
+
+| | Folder |
+| --- | --- |
+| Linux | `~/.local/share/AppleMusicDRP` (or `$XDG_DATA_HOME/AppleMusicDRP`) |
+| macOS | `~/Library/Application Support/AppleMusicDRP` |
+| Windows | `%LOCALAPPDATA%\AppleMusicDRP` |
+
+Inside: `node/` (private Node.js), `tools/` (pnpm), `git/` (Windows, only if needed), `vencord/`
+(the Vencord git clone the client loads) and `state.json` (what was installed where).
+
+### Manual install
+
+If you already build Vencord yourself and want to do it by hand: copy `appleMusicDRP.desktop` into
+your checkout's `src/userplugins/`, then `pnpm build` (and `pnpm inject` for the official Discord app).
 
 ## Developing
 

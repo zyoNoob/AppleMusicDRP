@@ -42,7 +42,7 @@ test("dry-run plans the stock Vesktop install and writes nothing", async () => {
     const data = join(h, ".local", "share", "AppleMusicDRP");
     assert.match(out, new RegExp(`git clone https://github.com/Vendicated/Vencord.git ${data}/vencord`));
     assert.match(out, /install --frozen-lockfile/);
-    assert.match(out, /pnpm\.cjs build/);
+    assert.match(out, /pnpm\.(mjs|cjs) build/);
     assert.match(out, new RegExp(`setVencordDir ${h}/.config/vesktop/state.json`));
     assert.equal(existsSync(data), false);
     assert.deepEqual(JSON.parse(readFileSync(join(h, ".config", "vesktop", "state.json"), "utf8")), { firstLaunch: false });

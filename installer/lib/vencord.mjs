@@ -57,19 +57,33 @@ const globalModules = (nodeDir, platform) =>
 /**
  * Install the exact pnpm Vencord asks for under nodeDir (a --global --prefix),
  * using npmCli or else nodeDir's own npm (Node 25+ no longer ships Corepack).
- * Returns pnpm's .cjs entry,
- * which is run as `node pnpm.cjs` so Windows needs no shell for .cmd shims.
+ * Returns pnpm's JS entry (see pnpmEntry), run as `node <entry>` so Windows
+ * needs no shell for .cmd shims.
  */
 export async function ensurePnpm(nodeDir, version, run, platform = process.platform, node = process.execPath, npmCli = null) {
     const modules = globalModules(nodeDir, platform);
     const pnpmPkg = join(modules, "pnpm", "package.json");
-    const entry = join(modules, "pnpm", "bin", "pnpm.cjs");
+    let installed = null;
     try {
-        if (readJson(pnpmPkg).version === version) return entry;
+        installed = readJson(pnpmPkg).version;
     } catch { /* not installed yet */ }
-    const npm = npmCli ?? join(modules, "npm", "bin", "npm-cli.js");
-    await must(run, `installing pnpm@${version}`, node, [npm, "install", "--global", "--prefix", nodeDir, `pnpm@${version}`]);
-    return entry;
+    if (installed !== version) {
+        const npm = npmCli ?? join(modules, "npm", "bin", "npm-cli.js");
+        await must(run, `installing pnpm@${version}`, node, [npm, "install", "--global", "--prefix", nodeDir, `pnpm@${version}`]);
+    }
+    return pnpmEntry(join(modules, "pnpm"));
+}
+
+/**
+ * The JS entry Node can run. pnpm >= 11 is a native binary whose Node entry is
+ * bin/pnpm.mjs (the path Corepack hardcodes); older pnpm ships bin/pnpm.cjs.
+ */
+export function pnpmEntry(pnpmDir) {
+    for (const file of ["pnpm.mjs", "pnpm.cjs"]) {
+        const entry = join(pnpmDir, "bin", file);
+        if (existsSync(entry)) return entry;
+    }
+    throw new Error(`pnpm installed at ${pnpmDir} has no bin/pnpm.mjs or bin/pnpm.cjs`);
 }
 
 export function copyPlugin(pluginSrc, checkoutDir) {
