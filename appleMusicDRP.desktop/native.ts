@@ -13,6 +13,7 @@ import { tmpdir } from "os";
 import { join } from "path";
 
 import type { TrackControls, TrackData, TransportCommand } from ".";
+import { openUriInSidra, sendLinuxRequest } from "./linux";
 import { SMTC_SCRIPT } from "./smtcScript";
 
 // Windows PowerShell 5.1 specifically: PowerShell 7 (pwsh) cannot resolve
@@ -322,13 +323,19 @@ async function sendMacRequest(request: HelperRequest): Promise<any | null> {
 }
 
 async function sendRequest(request: HelperRequest): Promise<any | null> {
-    if (process.platform !== "win32" && process.platform !== "darwin") return null;
+    if (process.platform !== "win32" && process.platform !== "darwin" && process.platform !== "linux") return null;
 
     if (Date.now() < cooldownUntil) return null;
 
     try {
         if (process.platform === "darwin") {
             const payload = await sendMacRequest(request);
+            consecutiveFailures = 0;
+            return payload;
+        }
+
+        if (process.platform === "linux") {
+            const payload = await sendLinuxRequest(request);
             consecutiveFailures = 0;
             return payload;
         }
@@ -618,6 +625,14 @@ export async function openAppleMusicUrl(_: IpcMainInvokeEvent, url: string): Pro
 
     if (!APPLE_MUSIC_URL.test(parsed.protocol)) return false;
     if (parsed.hostname !== "music.apple.com") return false;
+
+    // Sidra registers itms: but not music:, so hand it the https link over
+    // MPRIS and only fall back to itms: if that fails.
+    if (process.platform === "linux") {
+        const httpsUrl = `https://music.apple.com${parsed.pathname}${parsed.search}`;
+        if (await openUriInSidra(httpsUrl)) return true;
+        url = httpsUrl.replace(/^https:/, "itms:");
+    }
 
     try {
         await shell.openExternal(url);
