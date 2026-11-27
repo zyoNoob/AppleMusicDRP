@@ -15,6 +15,10 @@ import { join } from "path";
 import type { TrackControls, TrackData, TransportCommand } from ".";
 import { openUriInSidra, sendLinuxRequest } from "./linux";
 import { SMTC_SCRIPT } from "./smtcScript";
+import { prependToolPaths } from "./toolPath";
+
+// Before anything else: let Vencord's updater find the installer's node/git.
+prependToolPaths();
 
 // Windows PowerShell 5.1 specifically: PowerShell 7 (pwsh) cannot resolve
 // [Windows.*] WinRT types without extra SDK assemblies. Resolved by absolute
