@@ -69,3 +69,13 @@ test("cwd and env are passed", async () => {
     const res = await r.run(process.execPath, ["-e", "process.stdout.write(process.cwd() + '|' + process.env.AMDRP_T)"], { cwd: dir, env: { AMDRP_T: "yes" } });
     assert.equal(res.stdout, `${dir}|yes`);
 });
+
+test("env vars set to undefined are removed, not passed as 'undefined'", async () => {
+    process.env.AMDRP_UNSET_ME = "present";
+    const r = createRunner({ dryRun: false, log() {} });
+    const res = await r.run(process.execPath, ["-e", "process.stdout.write(String(process.env.AMDRP_UNSET_ME))"], { env: { AMDRP_UNSET_ME: undefined } });
+    delete process.env.AMDRP_UNSET_ME;
+    assert.equal(res.stdout, "undefined"); // String(undefined): the variable is absent in the child
+    const res2 = await r.run(process.execPath, ["-e", "process.stdout.write(JSON.stringify('AMDRP_UNSET_ME' in process.env))"], { env: { AMDRP_UNSET_ME: undefined } });
+    assert.equal(res2.stdout, "false");
+});
