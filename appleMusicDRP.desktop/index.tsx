@@ -9,7 +9,7 @@ import { disableStyle, enableStyle } from "@api/Styles";
 import { Button } from "@components/Button";
 import ErrorBoundary from "@components/ErrorBoundary";
 import { Paragraph } from "@components/Paragraph";
-import { IS_MAC, IS_WINDOWS } from "@utils/constants";
+import { IS_LINUX, IS_MAC, IS_WINDOWS } from "@utils/constants";
 import definePlugin, { OptionType, PluginNative, ReporterTestable } from "@utils/types";
 import { Activity, ActivityAssets, ActivityButton } from "@vencord/discord-types";
 import { ActivityFlags, ActivityStatusDisplayType, ActivityType } from "@vencord/discord-types/enums";
@@ -324,7 +324,9 @@ function DetectedSources() {
                         <code>{source}</code>
                     </span>)}
                 </>
-                : IS_MAC
+                : IS_LINUX
+                    ? "Sidra isn't on the session bus. Start Sidra and play something, then try again."
+                    : IS_MAC
                     ? "No running Music or iTunes app detected. Start playback in Apple Music and try again."
                     : "Windows reports no media sources right now. Start playback in Apple Music and try again."}
         </Paragraph>}
@@ -336,13 +338,15 @@ export default definePlugin({
     description: "Discord rich presence & player controls for Apple Music on Windows, macOS and Linux.",
     tags: ["Activity", "Media"],
     authors: [{ name: "Brian Simmons", id: 0n }],
-    hidden: !IS_WINDOWS && !IS_MAC,
+    hidden: !IS_WINDOWS && !IS_MAC && !IS_LINUX,
     reporterTestable: ReporterTestable.None,
 
     settingsAboutComponent() {
         return <>
             <Paragraph>
-                {IS_MAC
+                {IS_LINUX
+                    ? "Reads what Sidra reports over MPRIS, then looks the track up on the iTunes Search API to get artwork and links. Nothing is sent anywhere except that public search request."
+                    : IS_MAC
                     ? "Reads whatever the macOS Music app (or iTunes) reports via AppleScript/JXA, then looks the track up on the iTunes Search API to get artwork and links. Nothing is sent anywhere except that public search request."
                     : "Reads whatever the Apple Music app (or iTunes) reports to the Windows media session, then looks the track up on the iTunes Search API to get artwork and links. Nothing is sent anywhere except that public search request."}
             </Paragraph>
@@ -351,7 +355,9 @@ export default definePlugin({
                 <code>{"{name}"}</code> is replaced with the track name; <code>{"{artist}"}</code> is replaced with the artist(s)' name(s); and <code>{"{album}"}</code> is replaced with the album name.
             </Paragraph>
             <Paragraph>
-                {IS_MAC
+                {IS_LINUX
+                    ? "Not showing up? Make sure Sidra is running and playing, and leave Sidra's own Discord presence off in its Settings so you don't get two activities. This checks whether Sidra is on the session bus:"
+                    : IS_MAC
                     ? "Not showing up? Make sure the Music app is open and playing. This checks which Apple Music apps are currently running:"
                     : "Not showing up? Make sure Apple Music is actually playing, and that its media controls appear in the Windows volume flyout. This checks which sources Windows can see:"}
             </Paragraph>

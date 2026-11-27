@@ -1,6 +1,6 @@
 # AppleMusicDRP
 
-Discord rich presence for **Apple Music on Windows**.
+Discord rich presence and player controls for **Apple Music on Windows, macOS and Linux**.
 
 The official [`appleMusic.desktop`](https://github.com/Vendicated/Vencord/tree/main/src/plugins/appleMusic.desktop)
 plugin drives AppleScript against the macOS Music app, so it is macOS-only. This plugin gets the same
@@ -87,6 +87,26 @@ browser plays, so a YouTube video would get reported as Apple Music.
 
 The plugin's settings panel has a **Show detected media sources** button that lists what Windows can
 currently see — start here if nothing is showing up.
+
+On **macOS** it reads the Music app (or iTunes on older macOS) through `osascript`.
+
+## Linux (Sidra)
+
+On Linux the plugin follows [Sidra](https://github.com/wimpysworld/sidra), an Apple Music client that
+publishes its playback over MPRIS as `org.mpris.MediaPlayer2.sidra`. No other Linux player is tracked.
+
+- **How it reads it:** `busctl --user --json=short` (part of systemd), so there is nothing extra to
+  install. Without `busctl` the plugin logs one error and backs off.
+- **Radio stations:** Sidra reports next/previous as available even on a station, so the plugin treats
+  a track with **no length** as a station, the same rule as on macOS. Stations get the station tiles
+  instead of skip buttons.
+- **Station links** open in Sidra through MPRIS `OpenUri`; if that fails they fall back to an `itms://`
+  link, the scheme Sidra registers (it does not handle `music://`).
+- **Only one activity:** Sidra has its own Discord presence, off by default. Leave it off, or you get two
+  "Listening to Apple Music" activities.
+- **Not showing up?** Make sure Sidra is running and playing, then use **Show detected media sources**:
+  it lists the MPRIS players on your session bus, and Sidra should be among them.
+- **Flatpak Vesktop/Discord** are not supported: the sandbox blocks the session bus calls.
 
 ## How it works
 

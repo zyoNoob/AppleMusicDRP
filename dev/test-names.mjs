@@ -44,4 +44,10 @@ check("socket id", indexSrc.includes('socketId: "AppleMusicDRP"'));
 check("log prefix", nativeSrc.includes('const LOG_PREFIX = "[AppleMusicDRP]"'));
 check("description", indexSrc.includes('"Discord rich presence & player controls for Apple Music on Windows, macOS and Linux."'));
 
+// Linux (Task 5)
+check("unhidden on linux", /hidden:\s*!IS_WINDOWS && !IS_MAC && !IS_LINUX/.test(indexSrc));
+check("linux about", indexSrc.includes("Reads what Sidra reports over MPRIS, then looks the track up on the iTunes Search API to get artwork and links. Nothing is sent anywhere except that public search request."));
+check("linux help", indexSrc.includes("Not showing up? Make sure Sidra is running and playing, and leave Sidra's own Discord presence off in its Settings so you don't get two activities. This checks whether Sidra is on the session bus:"));
+check("linux empty", indexSrc.includes("Sidra isn't on the session bus. Start Sidra and play something, then try again."));
+
 process.exit(failed ? 1 : 0);
