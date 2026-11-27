@@ -55,19 +55,20 @@ const globalModules = (nodeDir, platform) =>
     platform === "win32" ? join(nodeDir, "node_modules") : join(nodeDir, "lib", "node_modules");
 
 /**
- * Install the exact pnpm Vencord asks for into the private Node, using that
- * Node's npm (Node 25+ no longer ships Corepack). Returns pnpm's .cjs entry,
+ * Install the exact pnpm Vencord asks for under nodeDir (a --global --prefix),
+ * using npmCli or else nodeDir's own npm (Node 25+ no longer ships Corepack).
+ * Returns pnpm's .cjs entry,
  * which is run as `node pnpm.cjs` so Windows needs no shell for .cmd shims.
  */
-export async function ensurePnpm(nodeDir, version, run, platform = process.platform, node = process.execPath) {
+export async function ensurePnpm(nodeDir, version, run, platform = process.platform, node = process.execPath, npmCli = null) {
     const modules = globalModules(nodeDir, platform);
     const pnpmPkg = join(modules, "pnpm", "package.json");
     const entry = join(modules, "pnpm", "bin", "pnpm.cjs");
     try {
         if (readJson(pnpmPkg).version === version) return entry;
     } catch { /* not installed yet */ }
-    const npmCli = join(modules, "npm", "bin", "npm-cli.js");
-    await must(run, `installing pnpm@${version}`, node, [npmCli, "install", "--global", "--prefix", nodeDir, `pnpm@${version}`]);
+    const npm = npmCli ?? join(modules, "npm", "bin", "npm-cli.js");
+    await must(run, `installing pnpm@${version}`, node, [npm, "install", "--global", "--prefix", nodeDir, `pnpm@${version}`]);
     return entry;
 }
 
